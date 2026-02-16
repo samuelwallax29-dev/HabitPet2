@@ -1,0 +1,727 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>HabitPet</title>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <style>
+        :root {
+            --primary: #4facfe;
+            --primary-dark: #0984e3;
+            --bg-grad: linear-gradient(135deg, #fdfbfb 0%, #ebedee 100%);
+            --glass: rgba(255, 255, 255, 0.95);
+            --streak-color: #e67e22; 
+        }
+
+        * { margin: 0; padding: 0; box-sizing: border-box; font-family: 'Segoe UI', sans-serif; -webkit-tap-highlight-color: transparent; }
+        
+        body {
+            height: 100vh;
+            background: var(--bg-grad);
+            display: flex; justify-content: center; align-items: center;
+            overflow: hidden;
+            user-select: none;
+        }
+
+        .app {
+            width: 100%; max-width: 420px; height: 100%; max-height: 900px;
+            background: var(--glass);
+            display: flex; flex-direction: column;
+            position: relative;
+            box-shadow: 0 25px 50px rgba(0,0,0,0.15);
+            backdrop-filter: blur(20px);
+            z-index: 1;
+        }
+        @media(min-width: 450px) { .app { border-radius: 40px; height: 95vh; border: 4px solid #fff; } }
+
+        /* --- BALÃO DE FALA --- */
+        .bubble {
+            position: absolute; 
+            top: 14%; 
+            left: 50%;
+            transform: translateX(-50%) scale(0.8);
+            background: white; padding: 12px 20px; border-radius: 20px; 
+            font-weight: 800; color: #2d3436; font-size: 1rem;
+            box-shadow: 0 10px 30px rgba(0,0,0,0.2); 
+            opacity: 0; transition: 0.3s cubic-bezier(0.175, 0.885, 0.32, 1.275); 
+            pointer-events: none;
+            z-index: 9999;
+            white-space: nowrap;
+        }
+        .bubble.show { opacity: 1; transform: translateX(-50%) scale(1); top: 12%; }
+        .bubble::after {
+            content: ''; position: absolute; bottom: -8px; left: 50%; transform: translateX(-50%);
+            border-width: 8px 8px 0; border-style: solid; border-color: white transparent transparent transparent;
+        }
+
+        /* HEADER */
+        header {
+            padding: 20px; display: flex; justify-content: space-between; align-items: center;
+            z-index: 50; position: relative;
+        }
+        .pill {
+            background: white; padding: 8px 12px; border-radius: 25px; font-weight: bold;
+            font-size: 0.85rem; color: #555; display: flex; align-items: center; gap: 6px;
+            box-shadow: 0 4px 10px rgba(0,0,0,0.05); transition: 0.2s; cursor: pointer;
+        }
+        .pill:active { transform: scale(0.95); }
+        .pill-fire { color: var(--streak-color); border: 2px solid #fff; }
+
+        /* PALCO */
+        .stage {
+            flex: 1; position: relative;
+            display: flex; justify-content: center; align-items: center;
+            flex-direction: column;
+            z-index: 10;
+        }
+
+        /* O PET */
+        .pet-wrapper {
+            position: relative; width: 140px; height: 130px;
+            cursor: pointer; margin-top: 40px;
+            transition: transform 0.1s;
+        }
+        .pet-wrapper:active { transform: scale(0.95); }
+
+        .tail {
+            position: absolute; bottom: 20px; right: -25px;
+            width: 60px; height: 25px;
+            background: var(--primary-dark);
+            border-radius: 0 50px 50px 0;
+            z-index: 1; 
+            transform-origin: left center;
+            animation: tailWag 1.5s infinite ease-in-out alternate;
+        }
+
+        .pet-body {
+            width: 100%; height: 100%;
+            background: var(--primary);
+            background: radial-gradient(circle at 30% 30%, rgba(255,255,255,0.4), transparent), var(--primary);
+            border-radius: 50% 50% 45% 45% / 55% 55% 40% 40%;
+            position: relative; z-index: 5; 
+            box-shadow: inset -10px -15px 20px rgba(0,0,0,0.1), 0 15px 25px rgba(0,0,0,0.1);
+            animation: jellyBreathe 3s infinite ease-in-out;
+        }
+
+        .ears { position: absolute; top: -10px; width: 100%; z-index: 4; display: none; }
+        .ear { 
+            width: 40px; height: 50px; background: var(--primary); 
+            position: absolute; top: 0; border-radius: 50%; filter: brightness(0.9);
+        }
+        .ear-l { left: 0; transform: rotate(-20deg); } .ear-r { right: 0; transform: rotate(20deg); }
+        .stage-3 .ears { display: block; }
+
+        .face { 
+            position: absolute; top: 55%; left: 50%; transform: translate(-50%, -50%); 
+            width: 80px; height: 40px; z-index: 15; 
+        }
+        .eyes { display: flex; justify-content: space-between; width: 100%; padding: 0 5px; }
+        .eye { 
+            width: 18px; height: 22px; background: #2d3436; border-radius: 50%; position: relative; 
+            animation: blink 4s infinite;
+        }
+        .eye::after { content: ''; position: absolute; top: 4px; right: 4px; width: 6px; height: 6px; background: white; border-radius: 50%; }
+        .cheeks { position: absolute; top: 28px; width: 100%; display: flex; justify-content: space-between; padding: 0 2px; }
+        .cheek { width: 12px; height: 6px; background: #ff7675; border-radius: 50%; opacity: 0.6; }
+        .mouth { width: 12px; height: 6px; background: transparent; border-bottom: 3px solid #2d3436; border-radius: 0 0 10px 10px; margin: 5px auto 0; }
+        
+        /* UI INFERIOR */
+        .controls {
+            background: white; border-radius: 35px 35px 0 0; padding: 25px 20px 15px 20px;
+            height: 55%; display: flex; flex-direction: column;
+            box-shadow: 0 -10px 40px rgba(0,0,0,0.05); z-index: 50;
+        }
+
+        .bars { display: grid; gap: 20px; margin-bottom: 25px; }
+        .bar-row { display: flex; align-items: center; gap: 15px; font-size: 0.9rem; font-weight: 700; color: #95a5a6; }
+        .track { flex: 1; height: 16px; background: #f1f2f6; border-radius: 10px; overflow: hidden; }
+        .fill { height: 100%; transition: width 0.5s; border-radius: 10px; }
+        .fill-food { background: linear-gradient(90deg, #f1c40f, #f39c12); }
+        .fill-xp { background: linear-gradient(90deg, var(--primary), var(--primary-dark)); }
+
+        .task-input-box { display: flex; gap: 8px; margin-bottom: 5px; background: #f8f9fa; padding: 10px; border-radius: 15px; }
+        .inp { flex: 1; padding: 10px; border: 1px solid #dfe6e9; border-radius: 10px; outline: none; }
+        .time-inp { width: 85px; padding: 5px; border: 1px solid #dfe6e9; border-radius: 10px; outline: none; color: #555; cursor: pointer; }
+        .btn-add { background: var(--primary); color: white; border: none; width: 45px; border-radius: 10px; font-size: 1.4rem; cursor: pointer; }
+
+        .task-list-container { flex: 1; overflow-y: auto; padding-right: 5px; margin-top: 10px; }
+        .task-item {
+            display: flex; align-items: center; gap: 15px; padding: 15px;
+            background: #fff; border: 1px solid #f1f2f6; border-radius: 15px; margin-bottom: 10px; transition: 0.3s;
+        }
+        .task-item.overdue { border: 2px solid #ff7675; background: #fff0f0; }
+        .task-item.done { opacity: 0.6; background: #f8f9fa; }
+        .chk { width: 24px; height: 24px; border: 2px solid var(--primary); border-radius: 8px; display: grid; place-items: center; color: white; cursor: pointer; }
+        .task-item.done .chk { background: var(--primary); }
+        .task-item.overdue .chk { border-color: #ff7675; color: #ff7675; }
+
+        /* MODALS */
+        .modal {
+            position: absolute; inset: 0; background: rgba(255,255,255,0.98); 
+            z-index: 10000;
+            display: none; justify-content: center; align-items: center; flex-direction: column;
+        }
+        .modal-box { background: white; padding: 30px; border-radius: 30px; width: 85%; box-shadow: 0 20px 60px rgba(0,0,0,0.15); text-align: center; border: 1px solid #eee; }
+        
+        .color-opts { display: flex; gap: 15px; justify-content: center; margin: 20px 0; }
+        .color-btn { width: 50px; height: 50px; border-radius: 50%; border: 3px solid transparent; cursor: pointer; transition: 0.2s; }
+        .color-btn.selected { transform: scale(1.2); border-color: #2d3436; }
+        .bg-blue { background: #4facfe; }
+        .bg-pink { background: #ff9a9e; }
+
+        /* Tutorial */
+        .tutorial-slide { display: none; animation: fadeIn 0.5s; }
+        .tutorial-slide.active { display: block; }
+        .tut-icon { font-size: 3rem; margin-bottom: 20px; color: var(--primary); }
+        .tut-title { font-size: 1.2rem; margin-bottom: 10px; color: #2d3436; font-weight: bold; }
+        .tut-desc { color: #636e72; line-height: 1.5; margin-bottom: 20px; }
+
+        /* Calendário */
+        .cal-grid { display: grid; grid-template-columns: repeat(7, 1fr); gap: 6px; margin-top: 20px; }
+        .cal-day { aspect-ratio: 1; display: grid; place-items: center; background: #f1f2f6; border-radius: 8px; font-size: 0.8rem; font-weight: bold; color: #b2bec3; }
+        .cal-day.active { background: var(--streak-color); color: white; }
+        .cal-day.today { border: 2px solid #2d3436; }
+
+        @keyframes jellyBreathe { 0%, 100% { transform: scale(1, 1); } 50% { transform: scale(1.05, 0.95) translateY(5px); } }
+        @keyframes tailWag { 0% { transform: rotate(-15deg); } 100% { transform: rotate(15deg); } }
+        @keyframes blink { 0%, 90%, 100% { transform: scaleY(1); } 95% { transform: scaleY(0.1); } }
+        @keyframes jump { 0% { transform: translateY(0); } 50% { transform: translateY(-30px); } 100% { transform: translateY(0); } }
+        @keyframes fadeIn { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: translateY(0); } }
+
+    </style>
+</head>
+<body>
+
+    <div class="app">
+        
+        <div class="bubble" id="bubble">...</div>
+
+        <div id="modal-welcome" class="modal">
+            <div class="modal-box">
+                <h2>Bem-vindo de volta!</h2>
+                <div style="font-size:3rem; margin: 15px 0;">🐶</div>
+                <p style="color:#666; margin-bottom:20px;">Toque abaixo para acordar seu Pet!</p>
+                <button class="btn-add" style="width:100%; height:50px; font-size:1.1rem; font-weight:bold;" onclick="Game.startSession()">Acordar</button>
+            </div>
+        </div>
+
+        <div id="modal-setup" class="modal">
+            <div class="modal-box">
+                <h2>Crie seu Amigo</h2>
+                <p style="color:#777;">Escolha a cor:</p>
+                <div class="color-opts">
+                    <div class="color-btn bg-blue selected" onclick="Game.selectColor('blue', this)"></div>
+                    <div class="color-btn bg-pink" onclick="Game.selectColor('pink', this)"></div>
+                </div>
+                <input type="text" id="name-inp" class="inp" placeholder="Nome do Pet" style="text-align:center; margin-bottom: 15px;">
+                <button class="btn-add" style="width:100%; height:50px; font-size:1rem; font-weight:bold;" onclick="Game.init()">Nascer</button>
+            </div>
+        </div>
+
+        <div id="modal-tutorial" class="modal">
+            <div class="modal-box">
+                <div id="tut-content"></div>
+                <div style="display: flex; gap: 10px; margin-top: 20px;">
+                    <button class="btn-add" style="flex:1; background:#dfe6e9; color:#555;" onclick="Tutorial.skip()">Pular</button>
+                    <button class="btn-add" style="flex:1;" onclick="Tutorial.next()">Próximo</button>
+                </div>
+            </div>
+        </div>
+
+        <div id="modal-settings" class="modal">
+            <div class="modal-box">
+                <h3>Configurações</h3>
+                <br>
+                <button onclick="Game.reqPermission()" style="padding:12px; background:#f1c40f; border:none; border-radius:10px; width:100%; color:white; font-weight:bold; cursor:pointer; margin-bottom:10px;">
+                    <i class="fa-solid fa-bell"></i> Forçar Permissão
+                </button>
+                
+                <button onclick="Game.testNotification()" style="padding:12px; background:#a29bfe; border:none; border-radius:10px; width:100%; color:white; font-weight:bold; cursor:pointer; margin-bottom:10px;">
+                    <i class="fa-solid fa-flask"></i> Testar Notificação
+                </button>
+
+                <button onclick="Game.hardReset()" style="padding:12px; background:#e74c3c; border:none; border-radius:10px; width:100%; color:white; font-weight:bold; cursor:pointer;">
+                    <i class="fa-solid fa-trash"></i> Resetar Tudo
+                </button>
+                <button class="btn-add" style="width:100%; margin-top:15px; background:#95a5a6; height:40px; font-size:1rem;" onclick="document.getElementById('modal-settings').style.display='none'">Fechar</button>
+            </div>
+        </div>
+
+        <div id="modal-calendar" class="modal">
+            <div class="modal-box">
+                <h3 style="color:#2d3436">Seu Progresso</h3>
+                <p style="color:#e67e22; font-weight:bold; margin-top:5px;">Sequência: <span id="cal-streak">0</span> dias</p>
+                <div class="cal-grid" id="cal-render"></div>
+                <button class="btn-add" style="width:100%; margin-top:20px; background:#95a5a6; height:40px; font-size:1rem;" onclick="document.getElementById('modal-calendar').style.display='none'">Fechar</button>
+            </div>
+        </div>
+
+        <header>
+            <div style="display: flex; gap: 8px;">
+                <div class="pill pill-fire" onclick="Game.showCalendar()">🔥 <span id="ui-streak">0</span></div>
+                <div class="pill"><i class="fa-solid fa-star" style="color:#f1c40f"></i> <span id="ui-lvl">1</span></div>
+                <div class="pill"><i class="fa-solid fa-coins" style="color:#f39c12"></i> <span id="ui-coins">0</span></div>
+            </div>
+            <div style="display:flex; gap:10px;">
+                <i id="btn-music" class="fa-solid fa-volume-xmark" style="color: #b2bec3; cursor: pointer; font-size: 1.4rem;" onclick="MusicSys.toggle()"></i>
+                <i class="fa-solid fa-circle-question" style="color: #b2bec3; cursor: pointer; font-size: 1.4rem;" onclick="Tutorial.start()"></i>
+                <i class="fa-solid fa-gear" style="color: #b2bec3; cursor: pointer; font-size: 1.4rem;" onclick="document.getElementById('modal-settings').style.display='flex'"></i>
+            </div>
+        </header>
+
+        <div class="stage">
+            <div class="pet-wrapper" id="pet" onclick="Game.petClick()">
+                <div class="tail"></div>
+                <div class="pet-body">
+                    <div class="ears"><div class="ear ear-l"></div><div class="ear ear-r"></div></div>
+                    <div class="face">
+                        <div class="eyes"><div class="eye"></div><div class="eye"></div></div>
+                        <div class="cheeks"><div class="cheek"></div><div class="cheek"></div></div>
+                        <div class="mouth"></div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div class="controls">
+            <div class="bars">
+                <div class="bar-row">
+                    <span style="width:25px; text-align:center; font-size:1.2rem;">🍖</span>
+                    <div class="track"><div class="fill fill-food" id="bar-food" style="width:80%"></div></div>
+                    <div onclick="Game.feed()" style="background:#fff; width:30px; height:30px; border-radius:50%; display:grid; place-items:center; box-shadow:0 2px 5px rgba(0,0,0,0.1); cursor:pointer; color:var(--primary)"><i class="fa-solid fa-plus"></i></div>
+                </div>
+                <div class="bar-row">
+                    <span style="width:25px; text-align:center; font-size:1.2rem;">✨</span>
+                    <div class="track"><div class="fill fill-xp" id="bar-xp" style="width:0%"></div></div>
+                </div>
+            </div>
+
+            <div class="task-input-box">
+                <input type="text" id="task-inp" class="inp" placeholder="Nova tarefa...">
+                <input type="time" id="task-time" class="time-inp">
+                <button class="btn-add" onclick="Game.addTask()">+</button>
+            </div>
+
+            <div class="task-list-container">
+                <div id="task-list"></div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        /* --- SISTEMA DE MÚSICA (SINTETIZADOR) --- */
+        const MusicSys = {
+            ctx: null,
+            isPlaying: false,
+            interval: null,
+            noteIndex: 0,
+            melody: [
+                392.00, 329.63, 261.63, 293.66, 329.63, 349.23, 349.23, 349.23, 0,
+                329.63, 329.63, 329.63, 0, 392.00, 392.00, 392.00, 0,
+                392.00, 329.63, 261.63, 293.66, 329.63, 349.23, 349.23, 349.23,
+                329.63, 329.63, 349.23, 293.66, 261.63, 0, 0
+            ],
+
+            toggle() {
+                const btn = document.getElementById('btn-music');
+                if(this.isPlaying) {
+                    this.stop();
+                    btn.classList.remove('fa-volume-high');
+                    btn.classList.add('fa-volume-xmark');
+                    btn.style.color = '#b2bec3';
+                } else {
+                    this.play();
+                    btn.classList.remove('fa-volume-xmark');
+                    btn.classList.add('fa-volume-high');
+                    btn.style.color = '#4facfe'; // Cor ativa
+                }
+            },
+
+            play() {
+                if(!this.ctx) this.ctx = new (window.AudioContext || window.webkitAudioContext)();
+                if(this.ctx.state === 'suspended') this.ctx.resume(); 
+                
+                this.isPlaying = true;
+                this.noteIndex = 0;
+                const speed = 250; 
+
+                this.interval = setInterval(() => {
+                    if(!this.isPlaying) return;
+                    
+                    const freq = this.melody[this.noteIndex];
+                    if(freq > 0) this.tone(freq, 0.15); 
+                    
+                    this.noteIndex = (this.noteIndex + 1) % this.melody.length;
+                }, speed);
+            },
+
+            stop() {
+                this.isPlaying = false;
+                if(this.interval) clearInterval(this.interval);
+            },
+
+            tone(freq, dur) {
+                const osc = this.ctx.createOscillator();
+                const gain = this.ctx.createGain();
+                
+                osc.type = 'triangle'; 
+                osc.frequency.setValueAtTime(freq, this.ctx.currentTime);
+                
+                // VOLUME AJUSTADO (0.06)
+                gain.gain.setValueAtTime(0.06, this.ctx.currentTime); 
+                gain.gain.exponentialRampToValueAtTime(0.001, this.ctx.currentTime + dur);
+                
+                osc.connect(gain);
+                gain.connect(this.ctx.destination);
+                osc.start();
+                osc.stop(this.ctx.currentTime + dur);
+            }
+        };
+
+        /* --- AUDIO EFEITOS (FX) --- */
+        const AudioSys = {
+            ctx: null,
+            
+            initCtx() {
+                if(!this.ctx) this.ctx = new (window.AudioContext || window.webkitAudioContext)();
+                if(this.ctx.state === 'suspended') this.ctx.resume();
+            },
+
+            play(type) {
+                this.initCtx();
+                const osc = this.ctx.createOscillator();
+                const gain = this.ctx.createGain();
+                
+                if(type === 'coin') {
+                    osc.type = 'sine';
+                    osc.frequency.setValueAtTime(1000, this.ctx.currentTime);
+                    osc.frequency.exponentialRampToValueAtTime(2000, this.ctx.currentTime + 0.1);
+                    gain.gain.setValueAtTime(0.1, this.ctx.currentTime);
+                    gain.gain.exponentialRampToValueAtTime(0.01, this.ctx.currentTime + 0.1);
+                    osc.start(); osc.stop(this.ctx.currentTime + 0.1);
+                } else if(type === 'jump') {
+                    osc.type = 'square';
+                    osc.frequency.setValueAtTime(200, this.ctx.currentTime);
+                    osc.frequency.linearRampToValueAtTime(400, this.ctx.currentTime + 0.15);
+                    gain.gain.setValueAtTime(0.05, this.ctx.currentTime);
+                    gain.gain.linearRampToValueAtTime(0, this.ctx.currentTime + 0.15);
+                    osc.start(); osc.stop(this.ctx.currentTime + 0.15);
+                } else if(type === 'alarm') {
+                    // ALARME
+                    osc.type = 'sawtooth';
+                    const now = this.ctx.currentTime;
+                    osc.frequency.setValueAtTime(800, now);
+                    osc.frequency.linearRampToValueAtTime(1200, now + 0.2);
+                    osc.frequency.linearRampToValueAtTime(800, now + 0.4);
+                    osc.frequency.linearRampToValueAtTime(1200, now + 0.6);
+                    osc.frequency.linearRampToValueAtTime(800, now + 0.8);
+
+                    gain.gain.setValueAtTime(0.2, now);
+                    gain.gain.linearRampToValueAtTime(0.01, now + 1.0);
+                    
+                    osc.start(); osc.stop(now + 1.0);
+                }
+
+                osc.connect(gain); gain.connect(this.ctx.destination);
+            }
+        };
+
+        /* --- TUTORIAL --- */
+        const Tutorial = {
+            step: 0,
+            slides: [
+                { icon: 'fa-fire', title: 'Sequência (Streak)', desc: 'Isso mostra quantos dias seguidos você completou tarefas. Se falhar um dia, volta ao zero!' },
+                { icon: 'fa-star', title: 'Nível & XP', desc: 'Complete tarefas para ganhar XP e subir de nível. Seu bichinho vai evoluir!' },
+                { icon: 'fa-coins', title: 'Moedas & Comida', desc: 'Ganhe moedas com tarefas para alimentar seu pet. Não deixe a barra de comida zerar!' },
+                { icon: 'fa-clock', title: 'Tarefas & Atrasos', desc: 'Tarefas não feitas no dia ficam vermelhas. Concluídas somem no dia seguinte.' },
+                { icon: 'fa-bell', title: 'Notificações', desc: 'O jogo avisa com BARULHO se o pet tiver fome ou se você esquecer tarefas!' }
+            ],
+            start() {
+                this.step = 0;
+                document.getElementById('modal-tutorial').style.display = 'flex';
+                this.render();
+            },
+            render() {
+                if(this.step >= this.slides.length) { this.skip(); return; }
+                const s = this.slides[this.step];
+                document.getElementById('tut-content').innerHTML = `
+                    <div class="tutorial-slide active">
+                        <i class="fa-solid ${s.icon} tut-icon"></i>
+                        <div class="tut-title">${s.title}</div>
+                        <div class="tut-desc">${s.desc}</div>
+                    </div>`;
+            },
+            next() { this.step++; this.render(); },
+            skip() { document.getElementById('modal-tutorial').style.display = 'none'; }
+        };
+
+        /* --- LOGICA DO JOGO --- */
+        const DB_KEY = 'HabitPet_Final_Alarm_v3';
+
+        const Game = {
+            state: {
+                name: 'Pet', color: 'blue',
+                coins: 0, lvl: 1, xp: 0, food: 80, 
+                streak: 0, lastLoginDate: null, lastTaskDate: null, history: [],
+                tasks: [] 
+            },
+            tempColor: 'blue',
+            notifiedLowFood: false,
+            notifiedStreak: false,
+
+            selectColor(c, el) {
+                this.tempColor = c;
+                document.querySelectorAll('.color-btn').forEach(b => b.classList.remove('selected'));
+                el.classList.add('selected');
+            },
+
+            init() {
+                const name = document.getElementById('name-inp').value;
+                if(name) this.state.name = name;
+                this.state.color = this.tempColor;
+                this.state.lastLoginDate = new Date().toISOString().split('T')[0];
+                
+                document.getElementById('modal-setup').style.display = 'none';
+                this.applyColor();
+                this.save();
+                this.render();
+                
+                AudioSys.initCtx();
+                this.say(`Oi! Sou o ${this.state.name}!`);
+                setTimeout(() => Tutorial.start(), 500);
+            },
+
+            load() {
+                const d = localStorage.getItem(DB_KEY);
+                if(d) {
+                    this.state = Object.assign(this.state, JSON.parse(d)); 
+                    document.getElementById('modal-setup').style.display = 'none';
+                    document.getElementById('modal-welcome').style.display = 'flex';
+                } else {
+                    document.getElementById('modal-setup').style.display = 'flex';
+                }
+            },
+
+            startSession() {
+                document.getElementById('modal-welcome').style.display = 'none';
+                this.applyColor();
+                this.checkDailyReset();
+                this.render();
+                
+                AudioSys.initCtx();
+                setInterval(() => this.checkSystem(), 30000); 
+            },
+
+            hardReset() {
+                if(confirm("Tem certeza? Isso apaga tudo.")) {
+                    localStorage.removeItem(DB_KEY);
+                    location.reload();
+                }
+            },
+
+            reqPermission() {
+                if(!("Notification" in window)) {
+                    alert("Seu navegador não suporta notificações.");
+                    return;
+                }
+                Notification.requestPermission().then((permission) => {
+                    if (permission === "granted") this.say("Notificações ativas!");
+                    else this.say("Permissão negada :(");
+                });
+            },
+
+            // FUNÇÃO NOVA DE TESTE
+            testNotification() {
+                if(Notification.permission === "granted") {
+                    new Notification("HabitPet", { body: "🔔 Teste! O som deve tocar agora." });
+                    AudioSys.play('alarm');
+                } else {
+                    alert("Permissão ainda não concedida. Adicione uma tarefa ou clique em 'Forçar Permissão'.");
+                }
+            },
+
+            save() { localStorage.setItem(DB_KEY, JSON.stringify(this.state)); },
+
+            applyColor() {
+                const root = document.documentElement.style;
+                if(this.state.color === 'pink') {
+                    root.setProperty('--primary', '#ff9a9e');
+                    root.setProperty('--primary-dark', '#e84393');
+                } else {
+                    root.setProperty('--primary', '#4facfe');
+                    root.setProperty('--primary-dark', '#0984e3');
+                }
+            },
+
+            checkDailyReset() {
+                const today = new Date().toISOString().split('T')[0];
+                if(this.state.lastLoginDate !== today) {
+                    this.state.tasks = this.state.tasks.filter(t => !t.done);
+                    this.state.tasks.forEach(t => { t.overdue = true; t.notified = false; });
+                    this.state.lastLoginDate = today;
+                    this.notifiedStreak = false; 
+                    this.say("Bom dia! Limpei as tarefas feitas.");
+                    this.save();
+                }
+            },
+
+            addTask() {
+                const txt = document.getElementById('task-inp').value;
+                const time = document.getElementById('task-time').value;
+                
+                // PEDE PERMISSÃO AQUI SE FOR A PRIMEIRA INTERAÇÃO
+                if(Notification.permission === 'default' || Notification.permission === 'undefined') {
+                    this.reqPermission();
+                }
+
+                if(txt) {
+                    this.state.tasks.push({ id: Date.now(), txt, time, done: false, overdue: false, notified: false });
+                    document.getElementById('task-inp').value = '';
+                    this.say("Anotado!");
+                    AudioSys.play('jump');
+                    this.render();
+                    this.save();
+                }
+            },
+
+            toggleTask(id) {
+                const t = this.state.tasks.find(x => x.id === id);
+                if(t) {
+                    t.done = !t.done;
+                    if(t.done) {
+                        t.overdue = false; 
+                        this.state.coins += 10;
+                        this.gainXP(20);
+                        this.updateStreak();
+                        AudioSys.play('coin');
+                        this.say("Isso aí!");
+                    }
+                    this.render();
+                    this.save();
+                }
+            },
+
+            updateStreak() {
+                const today = new Date().toISOString().split('T')[0];
+                if(this.state.lastTaskDate === today) return;
+                
+                const yesterday = new Date(); yesterday.setDate(yesterday.getDate() - 1);
+                const yStr = yesterday.toISOString().split('T')[0];
+
+                if(this.state.lastTaskDate === yStr) this.state.streak++;
+                else this.state.streak = 1;
+
+                this.state.lastTaskDate = today;
+                if(!this.state.history.includes(today)) this.state.history.push(today);
+            },
+
+            checkSystem() {
+                if(Math.random() > 0.6 && this.state.food > 0) {
+                     this.state.food -= 1;
+                     this.render();
+                }
+
+                if(Notification.permission !== "granted") return;
+                
+                const now = new Date();
+                const hm = now.getHours().toString().padStart(2,'0') + ":" + now.getMinutes().toString().padStart(2,'0');
+                const hour = now.getHours();
+                const today = new Date().toISOString().split('T')[0];
+
+                this.state.tasks.forEach(t => {
+                    if(!t.done && !t.notified && t.time === hm) {
+                        new Notification("HabitPet", { body: `⏰ HORA DE: ${t.txt}!` });
+                        t.notified = true;
+                        AudioSys.play('alarm');
+                        this.save();
+                    }
+                });
+
+                if(this.state.food < 30 && !this.notifiedLowFood) {
+                    new Notification("HabitPet", { body: `🍔 SOCORRO! Estou morrendo de fome! (${this.state.food}%)` });
+                    AudioSys.play('alarm');
+                    this.notifiedLowFood = true; 
+                }
+
+                if(hour >= 18 && this.state.lastTaskDate !== today && !this.notifiedStreak) {
+                    new Notification("HabitPet", { body: `🔥 URGENTE! Você vai perder sua sequência!` });
+                    AudioSys.play('alarm');
+                    this.notifiedStreak = true;
+                }
+            },
+
+            render() {
+                document.getElementById('ui-lvl').innerText = this.state.lvl;
+                document.getElementById('ui-coins').innerText = this.state.coins;
+                document.getElementById('ui-streak').innerText = this.state.streak;
+                document.getElementById('bar-food').style.width = this.state.food + '%';
+                document.getElementById('bar-xp').style.width = (this.state.xp / (this.state.lvl * 100) * 100) + '%';
+                
+                if(this.state.lvl >= 3) document.getElementById('pet').classList.add('stage-3');
+
+                const list = document.getElementById('task-list');
+                list.innerHTML = '';
+                this.state.tasks.sort((a,b) => {
+                    if (a.done === b.done) return (b.overdue ? 1 : 0) - (a.overdue ? 1 : 0);
+                    return a.done - b.done;
+                }).forEach(t => {
+                    list.innerHTML += `
+                        <div class="task-item ${t.done?'done':''} ${t.overdue && !t.done ?'overdue':''}" onclick="Game.toggleTask(${t.id})">
+                            <div class="chk">${t.done?'✔':''}</div>
+                            <div style="flex:1;">
+                                <div style="font-weight:700; color:#2d3436">
+                                    ${t.txt} ${t.overdue && !t.done ? '<span style="color:#d63031; font-size:0.8rem">💥 Atrasado!</span>' : ''}
+                                </div>
+                                ${t.time ? `<small style="color:#888"><i class="fa-regular fa-clock"></i> ${t.time}</small>` : ''}
+                            </div>
+                        </div>`;
+                });
+            },
+
+            showCalendar() {
+                const grid = document.getElementById('cal-render');
+                grid.innerHTML = '';
+                document.getElementById('cal-streak').innerText = this.state.streak;
+                const now = new Date();
+                const days = new Date(now.getFullYear(), now.getMonth() + 1, 0).getDate();
+                for(let i=1; i<=days; i++) {
+                    const dStr = `${now.getFullYear()}-${(now.getMonth()+1).toString().padStart(2,'0')}-${i.toString().padStart(2,'0')}`;
+                    const isDone = this.state.history.includes(dStr);
+                    grid.innerHTML += `<div class="cal-day ${isDone?'active':''} ${i===now.getDate()?'today':''}">${i}</div>`;
+                }
+                document.getElementById('modal-calendar').style.display = 'flex';
+            },
+
+            gainXP(n) {
+                this.state.xp += n;
+                if(this.state.xp >= this.state.lvl * 100) {
+                    this.state.lvl++; this.state.xp = 0;
+                    this.say("Level Up!"); AudioSys.play('jump'); this.petJump();
+                }
+            },
+            feed() {
+                if(this.state.coins >= 10 && this.state.food < 100) {
+                    this.state.coins -= 10; 
+                    this.state.food = Math.min(100, this.state.food + 20);
+                    this.notifiedLowFood = false; 
+                    this.petJump(); this.say("Delícia!"); AudioSys.play('jump'); this.render(); this.save();
+                } else this.say(this.state.coins < 10 ? "Sem moedas..." : "Estou cheio!");
+            },
+            say(txt) {
+                const b = document.getElementById('bubble');
+                b.innerText = txt; b.classList.add('show');
+                if(this.timer) clearTimeout(this.timer);
+                this.timer = setTimeout(()=> b.classList.remove('show'), 3000);
+            },
+            petClick() { this.petJump(); AudioSys.play('jump'); this.say("Oi amigo!"); },
+            petJump() {
+                const p = document.getElementById('pet');
+                p.style.animation = 'none'; p.offsetHeight; p.style.animation = 'jump 0.5s';
+            }
+        };
+
+        Game.load();
+    </script>
+</body>
+</html>
